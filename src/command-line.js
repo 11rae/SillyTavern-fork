@@ -35,10 +35,10 @@ import { initConfig } from './config-init.js';
  * @property {boolean} requestProxyEnabled If enable outgoing request proxy
  * @property {string} requestProxyUrl Request proxy URL
  * @property {string[]} requestProxyBypass Request proxy bypass list
- * @property {function(): URL} getIPv4ListenUrl Get IPv4 listen URL
- * @property {function(): URL} getIPv6ListenUrl Get IPv6 listen URL
+ * @property {function((number|null)=): URL} getIPv4ListenUrl Get IPv4 listen URL
+ * @property {function((number|null)=): URL} getIPv6ListenUrl Get IPv6 listen URL
  * @property {function(import('./server-startup.js').ServerStartupResult): Promise<string>} getBrowserLaunchHostname Get browser launch hostname
- * @property {function(string): URL} getBrowserLaunchUrl Get browser launch URL
+ * @property {function(string, Partial<import('./server-startup.js').ServerStartupResult>=): URL} getBrowserLaunchUrl Get browser launch URL
  */
 
 /**
@@ -324,20 +324,20 @@ export class CommandLineParser {
             requestProxyEnabled: cliArguments.requestProxyEnabled ?? getConfigValue('requestProxy.enabled', defaultConfig.requestProxyEnabled, 'boolean'),
             requestProxyUrl: cliArguments.requestProxyUrl ?? getConfigValue('requestProxy.url', defaultConfig.requestProxyUrl),
             requestProxyBypass: cliArguments.requestProxyBypass ?? getConfigValue('requestProxy.bypass', defaultConfig.requestProxyBypass),
-            getIPv4ListenUrl: function () {
+            getIPv4ListenUrl: function (port) {
                 const isValid = ipRegex.v4({ exact: true }).test(this.listenAddressIPv4);
                 return new URL(
                     (this.ssl ? 'https://' : 'http://') +
                     (this.listen ? (isValid ? this.listenAddressIPv4 : '0.0.0.0') : '127.0.0.1') +
-                    (':' + this.port),
+                    (':' + (port ?? this.port)),
                 );
             },
-            getIPv6ListenUrl: function () {
+            getIPv6ListenUrl: function (port) {
                 const isValid = ipRegex.v6({ exact: true }).test(this.listenAddressIPv6);
                 return new URL(
                     (this.ssl ? 'https://' : 'http://') +
                     (this.listen ? (isValid ? this.listenAddressIPv6 : '[::]') : '[::1]') +
-                    (':' + this.port),
+                    (':' + (port ?? this.port)),
                 );
             },
             getBrowserLaunchHostname: async function ({ useIPv6, useIPv4 }) {
@@ -357,8 +357,10 @@ export class CommandLineParser {
 
                 return this.browserLaunchHostname;
             },
-            getBrowserLaunchUrl: function (hostname) {
-                const browserLaunchPort = (this.browserLaunchPort >= 0) ? this.browserLaunchPort : this.port;
+            getBrowserLaunchUrl: function (hostname, { v6Port, v4Port } = {}) {
+                // IPv4 and IPv6 get different ports when the port is set to 0
+                const listenPort = (String(hostname).startsWith('[') ? (v6Port ?? v4Port) : (v4Port ?? v6Port)) ?? this.port;
+                const browserLaunchPort = (this.browserLaunchPort >= 0) ? this.browserLaunchPort : listenPort;
                 return new URL(
                     (this.ssl ? 'https://' : 'http://') +
                     (hostname) +

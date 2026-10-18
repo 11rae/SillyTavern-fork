@@ -363,7 +363,7 @@ async function preSetupTasks() {
  */
 async function postSetupTasks(result) {
     const browserLaunchHostname = await cliArgs.getBrowserLaunchHostname(result);
-    const browserLaunchUrl = cliArgs.getBrowserLaunchUrl(browserLaunchHostname);
+    const browserLaunchUrl = cliArgs.getBrowserLaunchUrl(browserLaunchHostname, result);
     const browserLaunchApp = String(getConfigValue('browserLaunch.browser', 'default') ?? '');
 
     if (cliArgs.browserLaunchEnabled) {
@@ -424,13 +424,13 @@ async function postSetupTasks(result) {
 
     if (result.useIPv6 && !result.v6Failed) {
         logListen += color.green(
-            ' IPv6: ' + cliArgs.getIPv6ListenUrl().host,
+            ' IPv6: ' + cliArgs.getIPv6ListenUrl(result.v6Port).host,
         );
     }
 
     if (result.useIPv4 && !result.v4Failed) {
         logListen += color.green(
-            ' IPv4: ' + cliArgs.getIPv4ListenUrl().host,
+            ' IPv4: ' + cliArgs.getIPv4ListenUrl(result.v4Port).host,
         );
     }
 
