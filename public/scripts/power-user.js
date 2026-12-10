@@ -3282,7 +3282,6 @@ jQuery(() => {
     $('#markdown_escape_strings').on('input', function () {
         power_user.markdown_escape_strings = String($(this).val());
         saveSettingsDebounced();
-        reloadMarkdownProcessor();
     });
 
     $('#start_reply_with').on('input', function () {

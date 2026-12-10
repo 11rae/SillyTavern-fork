@@ -1,11 +1,14 @@
-import { DOMPurify, showdown } from '../../lib.js';
+import { DOMPurify } from '../../lib.js';
 import { sendSystemMessage, system_message_types } from '../../script.js';
+import { createPlainMarkdownConverter } from '../markdown.js';
 import { callGenericPopup, POPUP_TYPE } from '../popup.js';
 import { escapeHtml } from '../utils.js';
 import { enumIcons } from './SlashCommandCommonEnumsProvider.js';
 import { enumTypes, SlashCommandEnumValue } from './SlashCommandEnumValue.js';
 
 /** @typedef {'pipe'|'object'|'chat-html'|'chat-text'|'popup-html'|'popup-text'|'toast-html'|'toast-text'|'console'|'none'} SlashCommandReturnType */
+
+const markdownConverter = createPlainMarkdownConverter();
 
 export const slashCommandReturnHelper = {
     // Without this, VSCode formatter fucks up JS docs. Don't ask me why.
@@ -57,7 +60,7 @@ export const slashCommandReturnHelper = {
             case 'chat-html':
             case 'toast-text':
             case 'toast-html': {
-                const htmlOrNotHtml = shouldHtml ? DOMPurify.sanitize((new showdown.Converter()).makeHtml(stringValue)) : escapeHtml(stringValue);
+                const htmlOrNotHtml = shouldHtml ? DOMPurify.sanitize(markdownConverter.makeHtml(stringValue)) : escapeHtml(stringValue);
 
                 if (type.startsWith('popup')) await callGenericPopup(htmlOrNotHtml, POPUP_TYPE.TEXT, '', { allowVerticalScrolling: true, wide: true });
                 if (type.startsWith('chat')) sendSystemMessage(system_message_types.GENERIC, htmlOrNotHtml);

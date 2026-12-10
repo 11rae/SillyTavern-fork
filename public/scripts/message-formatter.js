@@ -9,7 +9,7 @@ import { messageFormatting } from '../script.js';
  *                      that should be invisible to regex rules.
  * - `AFTER_REGEX`    – After custom regex rules, before Markdown conversion.
  *                      The text is still plain Markdown at this point.
- * - `AFTER_MARKDOWN` – After Markdown-to-HTML conversion (showdown), before
+ * - `AFTER_MARKDOWN` – After Markdown-to-HTML conversion (markdown-exit), before
  *                      DOMPurify. The value is an HTML string. This is the
  *                      **default** stage and the most common insertion point
  *                      for extensions that want to annotate rendered HTML (e.g.
@@ -234,7 +234,7 @@ class MessageFormatter {
      *   5. `afterRegex` extension hooks
      *   6. Markdown auto-fix (`fixMarkdown`)
      *   7. HTML tag encoding (`encode_tags`)
-     *   8. Showdown Markdown → HTML conversion
+     *   8. Markdown → HTML conversion (markdown-exit)
      *   9. `afterMarkdown` extension hooks
      *  10. Name-prefix stripping (`allow_name2_display`)
      *  11. DOMPurify sanitization
@@ -249,10 +249,11 @@ class MessageFormatter {
      * @param {number} messageId - Message index in the chat array.
      * @param {Partial<import('dompurify').Config>} [sanitizerOverrides={}] - DOMPurify option overrides.
      * @param {boolean} [isReasoning=false] - Whether this is reasoning output.
+     * @param {boolean} [isStreaming=false] - Whether the message is still being generated.
      * @returns {string} Formatted HTML string ready for DOM insertion.
      */
-    format(mes, characterName, isSystem, isUser, messageId, sanitizerOverrides = {}, isReasoning = false) {
-        return messageFormatting(mes, characterName, isSystem, isUser, messageId, sanitizerOverrides, isReasoning);
+    format(mes, characterName, isSystem, isUser, messageId, sanitizerOverrides = {}, isReasoning = false, isStreaming = false) {
+        return messageFormatting(mes, characterName, isSystem, isUser, messageId, sanitizerOverrides, isReasoning, isStreaming);
     }
 }
 

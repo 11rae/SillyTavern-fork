@@ -13,7 +13,9 @@ import Bowser from 'bowser';
 import DiffMatchPatch from 'diff-match-patch';
 import { isProbablyReaderable, Readability } from '@mozilla/readability';
 import SVGInject from '@iconfu/svg-inject';
-import showdown from 'showdown';
+import { MarkdownExit } from 'markdown-exit';
+import { full as markdownItEmoji } from 'markdown-it-emoji';
+import remend, { INCOMPLETE_IMAGE_PLACEHOLDER } from 'remend';
 import moment from 'moment';
 import seedrandom from 'seedrandom';
 import * as Popper from '@popperjs/core';
@@ -63,10 +65,6 @@ export function initLibraryShims() {
         // @ts-ignore
         window.SVGInject = SVGInject;
     }
-    if (!('showdown' in window)) {
-        // @ts-ignore
-        window.showdown = showdown;
-    }
     if (!('moment' in window)) {
         // @ts-ignore
         window.moment = moment;
@@ -94,7 +92,9 @@ export default {
     Readability,
     isProbablyReaderable,
     SVGInject,
-    showdown,
+    MarkdownExit,
+    markdownItEmoji,
+    remend,
     moment,
     seedrandom,
     Popper,
@@ -122,7 +122,10 @@ export {
     Readability,
     isProbablyReaderable,
     SVGInject,
-    showdown,
+    MarkdownExit,
+    markdownItEmoji,
+    remend,
+    INCOMPLETE_IMAGE_PLACEHOLDER,
     moment,
     seedrandom,
     Popper,

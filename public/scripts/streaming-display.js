@@ -67,6 +67,10 @@ export class StreamingDisplay {
     #isStopped = false;
     /** @type {ReturnType<typeof setTimeout> | null} */
     #hideTimeoutId = null;
+    /** @type {string} */
+    #reasoningText = '';
+    /** @type {string} */
+    #contentText = '';
 
     /**
      * Shows the streaming display panel.
@@ -78,6 +82,8 @@ export class StreamingDisplay {
 
         this.#isMinimized = false;
         this.#isComplete = false;
+        this.#reasoningText = '';
+        this.#contentText = '';
         this.#onStop = onStop;
         this.#clearHideTimeout();
 
@@ -262,9 +268,15 @@ export class StreamingDisplay {
         if (!this.#reasoningContent || !this.#reasoningSection || !text) return this;
 
         this.#reasoningSection.style.display = '';
-        this.#reasoningContent.innerHTML = messageFormatting(text, '', false, false, -1, {}, true);
-        this.#reasoningContent.scrollTop = this.#reasoningContent.scrollHeight;
+        this.#reasoningText = text;
+        this.#renderReasoning();
         return this;
+    }
+
+    /** Formats the reasoning text into the reasoning section. */
+    #renderReasoning() {
+        this.#reasoningContent.innerHTML = messageFormatting(this.#reasoningText, '', false, false, -1, {}, true, this.#isGenerating());
+        this.#reasoningContent.scrollTop = this.#reasoningContent.scrollHeight;
     }
 
     /**
@@ -278,9 +290,33 @@ export class StreamingDisplay {
 
         this.#hasContent = true;
         this.#textSection.style.display = '';
-        this.#textContent.innerHTML = messageFormatting(text, '', false, false, -1, {}, false);
-        this.#textContent.scrollTop = this.#textContent.scrollHeight;
+        this.#contentText = text;
+        this.#renderContent();
         return this;
+    }
+
+    /** Formats the content text into the content section. */
+    #renderContent() {
+        this.#textContent.innerHTML = messageFormatting(this.#contentText, '', false, false, -1, {}, false, this.#isGenerating());
+        this.#textContent.scrollTop = this.#textContent.scrollHeight;
+    }
+
+    /**
+     * Whether the text is still being generated. Half-written markdown is only completed while it is.
+     * @returns {boolean}
+     */
+    #isGenerating() {
+        return !this.#isComplete && !this.#isStopped;
+    }
+
+    /** Formats the last received texts again as final text, once generation has completed or stopped. */
+    #renderFinalText() {
+        if (this.#reasoningContent && this.#reasoningText) {
+            this.#renderReasoning();
+        }
+        if (this.#textContent && this.#contentText) {
+            this.#renderContent();
+        }
     }
 
     /** @returns {boolean} Whether any content text has been displayed via streaming */
@@ -304,6 +340,7 @@ export class StreamingDisplay {
         this.#isStopped = true;
         this.#clearHideTimeout();
         this.#element.classList.add(`${CSS_PREFIX}-stopped`);
+        this.#renderFinalText();
 
         // Remove the stop button — nothing left to stop
         if (this.#stopButton) {
@@ -336,6 +373,7 @@ export class StreamingDisplay {
 
         this.#isComplete = true;
         this.#element.classList.add(`${CSS_PREFIX}-complete`);
+        this.#renderFinalText();
 
         // Clear any existing hide timeout
         this.#clearHideTimeout();

@@ -1,5 +1,4 @@
 import {
-    showdown,
     moment,
     DOMPurify,
     hljs,
@@ -214,8 +213,7 @@ import {
     applyCharacterTagsToMessageDivs,
 } from './scripts/tags.js';
 import { checkOpenRouterAuth, initSecrets, readSecretState } from './scripts/secrets.js';
-import { markdownExclusionExt } from './scripts/showdown-exclusion.js';
-import { markdownUnderscoreExt } from './scripts/showdown-underscore.js';
+import { completeStreamingMarkdown, createMarkdownConverter } from './scripts/markdown.js';
 import { NOTE_MODULE_NAME, initAuthorsNote, metadata_keys, setFloatingPrompt, shouldWIAddPrompt } from './scripts/authors-note.js';
 import { registerPromptManagerMigration } from './scripts/PromptManager.js';
 import { getRegexedString, regex_placement } from './scripts/extensions/regex/engine.js';
@@ -263,7 +261,6 @@ import { AbortReason } from './scripts/util/AbortReason.js';
 import { initSystemPrompts } from './scripts/sysprompt.js';
 import { registerExtensionSlashCommands as initExtensionSlashCommands } from './scripts/extensions-slashcommands.js';
 import { ToolManager } from './scripts/tool-calling.js';
-import { addShowdownPatch } from './scripts/util/showdown-patch.js';
 import { applyBrowserFixes } from './scripts/browser-fixes.js';
 import { initServerHistory } from './scripts/server-history.js';
 import { initSettingsSearch } from './scripts/setting-search.js';
@@ -396,8 +393,8 @@ toastr.subscribe(function (args) {
 export const characterGroupOverlay = new BulkEditOverlay();
 
 // Markdown converter
-export let mesForShowdownParse; //intended to be used as a context to compare showdown strings against
-/** @type {import('showdown').Converter} */
+export let mesForShowdownParse; //intended to be used as a context to compare markdown strings against
+/** @type {import('./scripts/markdown.js').MarkdownConverter} */
 export let converter;
 
 // array for prompt token calculations
@@ -519,21 +516,10 @@ async function getClientVersion() {
 }
 
 export function reloadMarkdownProcessor() {
-    converter = new showdown.Converter({
-        emoji: true,
-        literalMidWordUnderscores: true,
-        parseImgDimensions: true,
-        tables: true,
-        underline: true,
-        simpleLineBreaks: true,
-        strikethrough: true,
-        disableForced4SpacesIndentedSublists: true,
-        extensions: [markdownUnderscoreExt()],
+    converter = createMarkdownConverter({
+        // "Non-markdown strings" (chat separators); macros are substituted on every render.
+        getExclusions: () => power_user.markdown_escape_strings ? substituteParams(power_user.markdown_escape_strings) : '',
     });
-
-    // Inject the dinkus extension after creating the converter
-    // Maybe move this into power_user init?
-    converter.addExtension(markdownExclusionExt(), 'exclusion');
 
     return converter;
 }
@@ -728,7 +714,6 @@ async function firstLoadInit() {
     initDomHandlers();
     initStandaloneMode();
     initLibraryShims();
-    addShowdownPatch(showdown);
     addDOMPurifyHooks();
     reloadMarkdownProcessor();
     applyBrowserFixes();
@@ -1777,7 +1762,7 @@ export async function sendTextareaMessage() {
  *   5. `afterRegex` extension hooks
  *   6. Markdown auto-fix (`fixMarkdown`)
  *   7. HTML tag encoding (`encode_tags`)
- *   8. Showdown Markdown → HTML conversion
+ *   8. Markdown → HTML conversion (markdown-exit); unclosed syntax is completed first while streaming
  *   9. `afterMarkdown` extension hooks
  *  10. Name-prefix stripping (`allow_name2_display`)
  *  11. DOMPurify sanitization
@@ -1795,9 +1780,11 @@ export async function sendTextareaMessage() {
  *   overrides. Merged on top of the default config.
  * @param {boolean} [isReasoning=false] - Whether the message is reasoning/thinking
  *   output (affects regex placement and some display rules).
+ * @param {boolean} [isStreaming=false] - Whether the message is still being generated.
+ *   Half-written markdown (e.g. `**bold`) is closed so it renders cleanly until the rest arrives.
  * @returns {string} Sanitized HTML string ready to assign to `innerHTML`.
  */
-export function messageFormatting(mes, ch_name, isSystem, isUser, messageId, sanitizerOverrides = {}, isReasoning = false) {
+export function messageFormatting(mes, ch_name, isSystem, isUser, messageId, sanitizerOverrides = {}, isReasoning = false, isStreaming = false) {
     if (!mes) {
         return '';
     }
@@ -1868,6 +1855,10 @@ export function messageFormatting(mes, ch_name, isSystem, isUser, messageId, san
         );
     }
 
+    if (isStreaming) {
+        mes = completeStreamingMarkdown(mes);
+    }
+
     if (power_user.auto_fix_generated_markdown) {
         mes = fixMarkdown(mes, true);
     }
@@ -1897,8 +1888,10 @@ export function messageFormatting(mes, ch_name, isSystem, isUser, messageId, san
             });
         }
 
+        // Skip code. A fence at the start of a line with no closing fence after it runs to the end of the message.
+        // The fence may be indented or follow `>` and list markers, as in quotes and list items.
         mes = mes.replace(
-            /<style>[\s\S]*?<\/style>|```[\s\S]*?```|~~~[\s\S]*?~~~|``[\s\S]*?``|`[\s\S]*?`|(".*?")|(\u201C.*?\u201D)|(\u00AB.*?\u00BB)|(\u300C.*?\u300D)|(\u300E.*?\u300F)|(\uFF02.*?\uFF02)/gim,
+            /<style>[\s\S]*?<\/style>|```[\s\S]*?```|^(?:[ \t>]|[-*+](?=[ \t])|\d{1,9}[.)](?=[ \t]))*```(?![\s\S]*```)[\s\S]*|~~~[\s\S]*?~~~|^(?:[ \t>]|[-*+](?=[ \t])|\d{1,9}[.)](?=[ \t]))*~~~(?![\s\S]*~~~)[\s\S]*|``[\s\S]*?``|`[\s\S]*?`|(".*?")|(\u201C.*?\u201D)|(\u00AB.*?\u00BB)|(\u300C.*?\u300D)|(\u300E.*?\u300F)|(\uFF02.*?\uFF02)/gim,
             function (match, p1, p2, p3, p4, p5, p6) {
                 if (p1) {
                     // English double quotes
@@ -3664,12 +3657,10 @@ class StreamingProcessor {
             stoppingStrings: this.stoppingStrings,
         });
 
-        const charsToBalance = ['*', '"', '```', '~~~'];
-        for (const char of charsToBalance) {
-            if (!isFinal && isOdd(countOccurrences(processedText, char))) {
-                const separator = char.length > 1 ? '\n' : '';
-                processedText = processedText.trimEnd() + separator + char;
-            }
+        // Close an open quote so dialogue stays highlighted while streaming. Emphasis (`*`, `**`, `_`), inline code
+        // and links are completed by messageFormatting, and an unclosed code fence already runs to the end of the message.
+        if (!isFinal && isOdd(countOccurrences(processedText, '"'))) {
+            processedText = processedText.trimEnd() + '"';
         }
 
         if (isImpersonate) {
@@ -3720,6 +3711,7 @@ class StreamingProcessor {
                 messageId,
                 {},
                 false,
+                !isFinal,
             );
             if (this.messageTextDom instanceof HTMLElement) {
                 if (power_user.stream_fade_in) {
