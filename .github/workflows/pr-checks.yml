@@ -34,6 +34,27 @@ jobs:
       - name: Run ESLint
         run: npm run lint -- --quiet
 
+  check-pnpm-lockfile:
+    name: ✅ Check pnpm Lockfile on PR
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Install pnpm
+        run: npm install -g pnpm --min-release-age=7
+
+      - name: Check that pnpm-lock.yaml matches package.json
+        run: pnpm install --frozen-lockfile --lockfile-only
+
   run-tests:
     name: ✅ Run Unit Tests on PR
     runs-on: ubuntu-latest

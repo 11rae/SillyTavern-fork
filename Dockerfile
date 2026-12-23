@@ -6,6 +6,7 @@ ARG APP_HOME=/home/node/app
 # Install system dependencies
 # "Don't rely on the base image for tools; if you call it, you install it." ;)
 RUN apk add --no-cache gcompat tini git git-lfs su-exec shadow dos2unix
+RUN npm install -g pnpm --min-release-age=7 --no-audit --no-fund --loglevel=error && npm cache clean --force
 
 # Create app directory and set ownership
 WORKDIR ${APP_HOME}
@@ -18,8 +19,8 @@ ENV NODE_ENV=production
 COPY --chown=node:node . ./
 
 RUN \
-  echo "*** Install npm packages ***" && \
-  npm ci --no-audit --no-fund --loglevel=error --no-progress --omit=dev --ignore-scripts && npm cache clean --force
+  echo "*** Install dependencies ***" && \
+  pnpm install --prod --frozen-lockfile --loglevel=error && pnpm cache delete --loglevel=error
 
 # Create config directory and link config.yaml. Added hardcoded dirs(constants.js?)
 # that must be present for Non-Root Mode and volumeless docker runs.

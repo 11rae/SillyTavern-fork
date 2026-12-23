@@ -100,14 +100,6 @@
     "engines": {
         "node": ">= 20"
     },
-    "overrides": {
-        "vectra": {
-            "openai": "^4.17.0"
-        },
-        "node-fetch": {
-            "whatwg-url": "^14.0.0"
-        }
-    },
     "name": "sillytavern",
     "type": "module",
     "license": "AGPL-3.0",
